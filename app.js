@@ -846,13 +846,41 @@ function renderMine() {
       ${sparkline(h.weekly.map(w => w.score))}
       <div class="timeline">${h.weekly.map(w => `<i class="lt lt-${w.light}" title="${w.periodKey} ${w.score ?? '未填'}"></i>`).join('')}</div>
     </div>
+    ${mineItems(id.partnerId, latestMo)}
     <div class="card">
       <h3>主任給我的回饋</h3>
+      <p class="muted">點任何一期可以看那一期的逐項分數。</p>
       ${[...h.weekly, ...h.monthly].filter(x => x.feedback).reverse().slice(0, 12).map(x => `
-        <div class="itemrow"><div><div class="nm">${x.periodKey}　<span class="pill pill-${x.light}">${LIGHT_TEXT[x.light]}</span></div>
+        <div class="itemrow click" data-mine="${x.period}|${x.periodKey}"><div><div class="nm">${x.periodKey}　<span class="pill pill-${x.light}">${LIGHT_TEXT[x.light]}</span></div>
         <div class="meta">${esc(x.feedback)}</div></div><div class="val mono">${x.score ?? '—'}</div></div>`).join('')}
     </div>
-    <div class="notice info">逐項分數與主任的對內備註不會顯示給夥伴，這是伺服器端就剝掉的，不是前端隱藏。</div>`;
+    <div class="notice info">逐項分數在主任送出後才會出現；主任的對內備註你看不到，這是伺服器端就剝掉的，不是前端隱藏。</div>`;
+  $$('[data-mine]').forEach(el => el.onclick = () => {
+    const [period, key] = el.dataset.mine.split('|');
+    openReview(id.partnerId, period, key);
+  });
+}
+
+/** 最近一次月檢核的逐項分數。夥伴最想知道的是「哪一項拖累我」，
+    所以直接攤在頁面上，而不是只給一個總分再要他自己去點。 */
+function mineItems(partnerId, latestMo) {
+  if (!latestMo) return '';
+  const d = API.getReview(partnerId, 'monthly', latestMo.periodKey);
+  if (!d.items.length) return '';
+  let h = '', cat = '';
+  byCategory(d.items).forEach(it => {
+    if (it.category !== cat) { cat = it.category; h += `<div class="cat">${esc(cat)}</div>`; }
+    h += `<div class="itemrow">
+      <div><div class="nm">${esc(it.name)}</div>
+        <div class="meta">權重 ${it.weight}　${scoreTypeLabel(it)}</div></div>
+      <div class="val">${it.isNA ? '<span class="muted">N/A　本期不適用</span>'
+        : `${fmtRaw(it, it.value)}　→　<b>${Math.round(it.normalized)}</b>　<span class="pill pill-${it.light}">${LIGHT_TEXT[it.light]}</span>`}</div>
+    </div>`;
+  });
+  return `<div class="card">
+    <h3>${latestMo.periodKey} 月檢核的逐項分數</h3>
+    <p class="muted">這是 ${esc(d.template.name)} 這份職責的項目與權重，由分校主任訂定。</p>
+    ${h}</div>`;
 }
 
 /* ---------------- 事件 ---------------- */

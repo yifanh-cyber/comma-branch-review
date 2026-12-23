@@ -320,9 +320,19 @@ const API = (() => {
       template: templateOf(p.templateId),
       periodInfo: pd,
       review: sanitize(r),
-      items: me().role === 'partner' ? [] : items,
+      items: visibleItems(r, items),
       weightSum: items.reduce((s, i) => s + i.weight, 0),
     };
+  }
+
+  /** 夥伴看得到自己的逐項分數（2026-12-23 改）。被評的人要知道自己哪一項好哪一項差，
+      才可能針對它改善；只給一個總分等於要他猜。但有兩個前提：
+      1. 只有主任送出（publishedAt）之後才看得到 —— 草稿是主任還在想的過程，不該先給被評的人看。
+      2. 逐項備註仍然剝掉 —— 要給夥伴看的話寫在「給夥伴的回饋」，那一欄才是對外的。 */
+  function visibleItems(r, items) {
+    if (me().role !== 'partner') return items;
+    if (!r?.publishedAt) return [];
+    return items.map(({ note, ...rest }) => rest);
   }
 
   /** 送出／暫存檢核 */
@@ -370,7 +380,7 @@ const API = (() => {
       .filter(pd => pd.state === 'due')
       .map(pd => {
         const r = REVIEWS[rkey(partnerId, period, pd.periodKey)];
-        return { periodKey: pd.periodKey, label: pd.label, score: r?.rawScore ?? null, light: r?.light ?? 'gray', feedback: r?.feedbackToPartner || '', internalNote: me().role === 'partner' ? '' : (r?.internalNote || '') };
+        return { period, periodKey: pd.periodKey, label: pd.label, score: r?.rawScore ?? null, light: r?.light ?? 'gray', feedback: r?.feedbackToPartner || '', internalNote: me().role === 'partner' ? '' : (r?.internalNote || '') };
       });
     return { partner: p, weekly: pick('weekly'), monthly: pick('monthly'), template: templateOf(p.templateId) };
   }

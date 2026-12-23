@@ -220,6 +220,8 @@ table.data tbody tr:hover { background: #FAFAFA; }
 .itemrow .nm { font-weight: 500; }
 .itemrow .meta { color: var(--muted); font-size: 11px; }
 .itemrow .val { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.itemrow.click { cursor: pointer; }
+.itemrow.click:hover { background: #FAFAFA; }
 .cat { font-size: 11px; color: var(--muted); letter-spacing: .08em; margin: 16px 0 2px; font-weight: 700; }
 
 .lightpick { display: inline-flex; gap: 4px; }
