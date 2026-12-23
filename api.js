@@ -193,6 +193,8 @@ const API = (() => {
   /** 含已停用的項目 —— 歷史紀錄要靠它才渲染得出當時填過的欄位 */
   const allItemsOf = (templateId, period) => ITEMS.filter(i => i.templateId === templateId && i.period === period);
   const templateOf = id => TEMPLATES.find(t => t.templateId === id);
+  /** 分校的部別（國小／國中／高中）。畢業年級與開幾份職責都看它 */
+  const divisionOf = branch => BRANCH_DEFS.find(b => b.name === branch)?.division || '';
 
   /* ---------------- 身分與權限 ---------------- */
 
@@ -233,6 +235,8 @@ const API = (() => {
     const branches = myBranches(u);
     return {
       partnerId: u.partnerId, name: u.name, branch: u.branch, branches, title: u.title, role: u.role,
+      division: divisionOf(u.branch),
+      divisions: branches.map(divisionOf),
       // 帶兩間分校的主任看得到自己的兩校，但仍看不到別人的 —— 這不是「分校切換器」，是他本來就管的範圍
       multiBranch: u.role === 'director' && branches.length > 1,
       views: u.role === 'owner' ? ['dashboard', 'calibration', 'settlement', 'items', 'people']
@@ -248,11 +252,16 @@ const API = (() => {
   function identityOptions() {
     return PARTNERS
       .filter(p => p.role !== 'partner' || PREVIEW_PARTNERS.includes(p.partnerId))
-      .map(p => ({
-        email: p.email,
-        label: `${myBranches(p).join('＋') || p.branch}｜${p.name}（${p.title}）`,
-        role: p.role,
-      }));
+      .map(p => {
+        // 部別只在各校一致時掛在前面；總部沒有部別
+        const divs = [...new Set(myBranches(p).map(divisionOf))].filter(Boolean);
+        const tag = divs.length === 1 ? `${divs[0]}部 ` : '';
+        return {
+          email: p.email,
+          label: `${tag}${myBranches(p).join('＋') || p.branch}｜${p.name}（${p.title}）`,
+          role: p.role,
+        };
+      });
   }
 
   /** 儀表板矩陣 */
@@ -278,7 +287,8 @@ const API = (() => {
       const trend = scores.length < 4 ? 0
         : Math.round((avgOf(scores.slice(-3)) - avgOf(scores.slice(-6, -3))) * 10) / 10;
       return {
-        partnerId: p.partnerId, name: p.name, branch: p.branch, title: p.title, status: p.status,
+        partnerId: p.partnerId, name: p.name, branch: p.branch, division: divisionOf(p.branch),
+        title: p.title, status: p.status,
         cells, avg, alert, trend,
         completion: dueCount ? Math.round(done.length / dueCount * 100) : 100,
         latestLight: done.length ? done[done.length - 1].light : 'gray',
@@ -626,6 +636,7 @@ const API = (() => {
       .filter(p => p.role === 'partner' && branches.includes(p.branch))
       .map(p => ({
         ...p,
+        division: divisionOf(p.branch),
         templateName: templateOf(p.templateId)?.name || '（模板不存在）',
         managerName: byId(p.managerId)?.name || '',
         reviewCount: Object.values(REVIEWS).filter(r => r.partnerId === p.partnerId).length,

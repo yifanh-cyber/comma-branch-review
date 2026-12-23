@@ -9,12 +9,13 @@ const WEEK_ANCHOR = '2026-12-28';         // 2027-W01 的週一（週界：週�
 
 /* ---------- 11 間分校與主任（真實名單） ---------- */
 
+/* division ＝ 部別（國小 6 校／國中 4 校／高中 1 校）：決定開幾份職責，也決定畢業年級 */
 const BRANCH_DEFS = [
-  { code: 'UP', name: '青埔升大校',   director: '林依屏', division: '國高中' },
-  { code: 'SU', name: '青埔旭日校',   director: '陳映竹', division: '國高中' },
-  { code: 'AR', name: '園中方舟校',   director: '林思誼', division: '國高中' },
-  { code: 'ST', name: '大園參天校',   director: '林思誼', division: '國高中' },
-  { code: 'DR', name: '中壢心夢想校', director: '黃乙凡', division: '國高中' },
+  { code: 'UP', name: '青埔升大校',   director: '林依屏', division: '高中' },
+  { code: 'SU', name: '青埔旭日校',   director: '陳映竹', division: '國中' },
+  { code: 'AR', name: '園中方舟校',   director: '林思誼', division: '國中' },
+  { code: 'ST', name: '大園參天校',   director: '林思誼', division: '國中' },
+  { code: 'DR', name: '中壢心夢想校', director: '黃乙凡', division: '國中' },
   { code: 'SO', name: '青埔翱翔校',   director: '李安琇', division: '國小' },
   { code: 'WI', name: '青園展翅校',   director: '黃偉婷', division: '國小' },
   { code: 'AU', name: '文化極光校',   director: '黃倪睨', division: '國小' },
@@ -24,6 +25,9 @@ const BRANCH_DEFS = [
 ];
 
 const BRANCHES = BRANCH_DEFS.map(b => b.name);
+
+/** 畢業年級：該年級離開不算流失，改算轉換率。高中部沒有 —— 高三升大學本來就是要離開的 */
+const GRAD_GRADE = { '國小': '小六', '國中': '國三', '高中': null };
 
 /* ---------- 職責起手稿（上線後各校自行增刪改） ----------
    scoreType: light(三燈) | score(0-100) | number(量化，target→100 分、floor→0 分，可反向)

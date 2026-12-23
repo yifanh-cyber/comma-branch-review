@@ -12,6 +12,9 @@ const VIEW_LABEL = {
 };
 const LIGHT_TEXT = { green: '綠燈', yellow: '黃燈', red: '紅燈', gray: '未填', na: '不適用' };
 
+/** 部別標籤。畢業年級（＝算轉換率的年級）跟著部別走，GRAD_GRADE 定義在 fixtures.js */
+const divTag = d => d ? `<span class="div-tag div-${d}" title="${d}部${GRAD_GRADE[d] ? `　畢業年級 ${GRAD_GRADE[d]}，算轉換率` : '　無畢業年級，不算轉換率'}">${d}部</span>` : '';
+
 const state = { view: 'dashboard', period: 'weekly', calPeriod: 'weekly', onlyAlert: false, fillPeriod: 'weekly' };
 
 /* ---------------- 身分 ---------------- */
@@ -84,12 +87,12 @@ function renderDashboard() {
   rows.forEach(r => {
     if (groupByBranch && r.branch !== lastBranch) {
       lastBranch = r.branch;
-      html += `<tr class="branch-row"><td colspan="${span}"><span style="position:sticky;left:12px">${esc(r.branch)}</span></td></tr>`;
+      html += `<tr class="branch-row"><td colspan="${span}"><span style="position:sticky;left:12px">${divTag(r.division)}${esc(r.branch)}</span></td></tr>`;
     }
     html += `<tr>
       <td class="col-name">
         <span class="pname" data-history="${r.partnerId}">
-          <b>${esc(r.name)}</b><span class="t">${esc(r.title)}</span>
+          ${groupByBranch ? '' : divTag(r.division)}<b>${esc(r.name)}</b><span class="t">${esc(r.title)}</span>
           ${r.alert ? '<span class="flag">⚑ 連紅</span>' : ''}
           ${r.status === '離職' ? '<span class="tag-left">已離職</span>' : ''}
         </span>
@@ -706,7 +709,7 @@ function renderPeople() {
       <tbody>
         ${rows.length ? rows.map(r => `<tr data-pid="${r.partnerId}">
           ${d.multiBranch ? `<td class="muted">${esc(r.branch)}</td>` : ''}
-          <td><b>${esc(r.name)}</b></td>
+          <td>${divTag(r.division)}<b>${esc(r.name)}</b></td>
           <td>${esc(r.title)}</td>
           <td class="muted">${esc(r.email)}</td>
           <td class="muted">${esc(r.templateName)}</td>
