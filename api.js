@@ -524,6 +524,78 @@ const API = (() => {
     return { ok: true, count: clean.length, retired: retiredCount, removed: removedCount };
   }
 
+  /** 新增職務時可選的分校與可複製的來源 */
+  function getTemplateOptions() {
+    const u = me();
+    if (u.role !== 'director') return { branches: [], copyFrom: [] };
+    const branches = myBranches(u);
+    return {
+      branches,
+      copyFrom: TEMPLATES.filter(t => branches.includes(t.branch))
+        .map(t => ({ templateId: t.templateId, branch: t.branch, name: t.name })),
+    };
+  }
+
+  function nextTemplateId(branch) {
+    const code = BRANCH_DEFS.find(b => b.name === branch).code;
+    for (let n = 1; n < 100; n++) {
+      const id = `T-${code}-${n}`;
+      if (!TEMPLATES.some(t => t.templateId === id)) return id;
+    }
+  }
+
+  /**
+   * 主任自己開一份新職務。
+   * 空白起步會先放一個權重 100 的待填項目 —— 權重合計必須是 100 是系統鐵則，
+   * 開一份合計 0 的職務會讓這份職務一出生就處於無法送出的狀態。
+   */
+  function createTemplate({ branch, name, copyFrom }) {
+    const u = me();
+    if (u.role !== 'director') return { error: 'FORBIDDEN' };
+    if (!myBranches(u).includes(branch)) return { error: 'FORBIDDEN_BRANCH' };
+    const label = String(name || '').trim();
+    if (!label) return { error: 'NAME_REQUIRED' };
+    const fullName = `${branch}｜${label}`;
+    if (TEMPLATES.some(t => t.branch === branch && t.name === fullName)) return { error: 'NAME_TAKEN' };
+
+    const src = copyFrom ? templateOf(copyFrom) : null;
+    if (copyFrom && (!src || src.branch !== branch)) return { error: 'TEMPLATE_MISMATCH' };
+
+    const templateId = nextTemplateId(branch);
+    TEMPLATES.push({
+      templateId, branch, name: fullName,
+      weeklyWeight: src ? src.weeklyWeight : 40,
+      monthlyWeight: src ? src.monthlyWeight : 60,
+    });
+    ['weekly', 'monthly'].forEach(period => {
+      const base = src ? itemsOf(src.templateId, period)
+        : [{ category: '未分類', name: '待填項目', description: '', scoreType: 'light', weight: 100 }];
+      base.forEach((it, i) => ITEMS.push({
+        ...it, templateId, period,
+        itemId: `I-${templateId.replace(/^T-/, '').replace('-', '')}-${period === 'weekly' ? 'W' : 'M'}${i + 1}`,
+        retired: false,
+      }));
+    });
+
+    AUDIT.push({ at: new Date().toISOString(), who: u.email, action: '新增職務', target: fullName, before: '', after: src ? `複製自 ${src.name}` : '空白起步' });
+    return { ok: true, templateId };
+  }
+
+  /** 只有還沒有人適用、也還沒被打過分的職務可以刪 —— 否則歷史紀錄會失去對照 */
+  function deleteTemplate(templateId) {
+    const u = me();
+    if (!canEditTemplate(templateId)) return { error: 'FORBIDDEN' };
+    if (PARTNERS.some(p => p.templateId === templateId)) return { error: 'IN_USE' };
+    const ids = new Set(allItemsOf(templateId, 'weekly').concat(allItemsOf(templateId, 'monthly')).map(i => i.itemId));
+    if ([...ids].some(itemHasHistory)) return { error: 'HAS_HISTORY' };
+
+    const t = templateOf(templateId);
+    TEMPLATES.splice(TEMPLATES.indexOf(t), 1);
+    for (let i = ITEMS.length - 1; i >= 0; i--) if (ITEMS[i].templateId === templateId) ITEMS.splice(i, 1);
+    AUDIT.push({ at: new Date().toISOString(), who: u.email, action: '刪除職務', target: t.name, before: `${ids.size} 項`, after: '' });
+    return { ok: true };
+  }
+
   /** 月績效中週／月檢核的佔比，兩者相加必須 100 */
   function saveTemplateWeights(templateId, weeklyWeight, monthlyWeight) {
     if (!canEditTemplate(templateId)) return { error: 'FORBIDDEN' };
@@ -673,7 +745,9 @@ const API = (() => {
     getIdentity, setIdentity, identityOptions,
     getDashboard, getReview, saveReview, getHistory,
     monthlyPerformance, getSettlement, getCalibration,
-    getItems, saveItems, saveTemplateWeights, getTodo, getAudit,
+    getItems, saveItems, saveTemplateWeights,
+    getTemplateOptions, createTemplate, deleteTemplate,
+    getTodo, getAudit,
     getPeople, savePartner,
     periods: PERIODS, settings: SETTINGS, normalize, itemLight, periodLight, weightedScore,
     today: DEMO_TODAY,

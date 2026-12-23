@@ -463,10 +463,14 @@ function renderItems() {
     ? '這裡定義你分校老師的職責。項目、分類、評分方式、權重都由你決定，系統只強制「同一週期權重合計 100」。'
     : '各分校主任自訂自己的職責項目。總部只能看，不能代改 —— 項目是各校的事，總部管的是尺度（見寬鬆度校準）。';
 
+  $('#itemsToolbar').hidden = !editable;
+  $('#itemsMsg').textContent = '';
+
   $('#itemsList').innerHTML = tpls.map(t => `
     <div class="card" data-tpl="${t.templateId}">
       <h3>${esc(t.name)}　<span class="muted" style="font-weight:400">${t.headcount} 人適用</span>
-        ${t.editable ? '' : '<span class="tag-left" style="margin-left:8px">唯讀</span>'}</h3>
+        ${t.editable ? '' : '<span class="tag-left" style="margin-left:8px">唯讀</span>'}
+        ${t.editable && !t.headcount ? '<button class="x-row" data-deltpl title="刪除這份職務">×</button>' : ''}</h3>
       <div class="split">
         月績效佔比：週檢核
         ${t.editable
@@ -481,7 +485,85 @@ function renderItems() {
       ${t.retired.length ? `<div class="notice info">已停用 ${t.retired.length} 項（${t.retired.map(r => esc(r.name)).join('、')}）—— 因為有歷史分數，保留以便舊紀錄仍顯示得出來，不再計入權重。</div>` : ''}
     </div>`).join('');
 
-  if (editable) bindItemEditor();
+  if (editable) { bindItemEditor(); bindTemplateAdmin(); }
+}
+
+const TEMPLATE_ERR = {
+  FORBIDDEN: '只有分校主任能開職務',
+  FORBIDDEN_BRANCH: '這間分校不在你負責的範圍',
+  NAME_REQUIRED: '請填職務名稱',
+  NAME_TAKEN: '這間分校已經有同名的職務了',
+  TEMPLATE_MISMATCH: '只能複製同一間分校的職務',
+  IN_USE: '還有夥伴適用這份職務，先把他們改到別份再刪',
+  HAS_HISTORY: '這份職務已經有檢核紀錄，刪掉舊紀錄會對不回來',
+};
+
+function bindTemplateAdmin() {
+  $('#btnAddTemplate').onclick = openTemplateForm;
+  $$('#itemsList [data-deltpl]').forEach(btn => {
+    btn.onclick = () => {
+      const card = btn.closest('[data-tpl]');
+      const name = card.querySelector('h3').textContent.trim();
+      if (!confirm(`刪除「${name}」？這份職務還沒有人適用，刪掉不影響任何紀錄。`)) return;
+      const res = API.deleteTemplate(card.dataset.tpl);
+      if (res.error) { $('#itemsMsg').textContent = TEMPLATE_ERR[res.error] || res.error; return; }
+      renderItems();
+      $('#itemsMsg').textContent = '已刪除這份職務。';
+    };
+  });
+}
+
+function openTemplateForm() {
+  const d = API.getTemplateOptions();
+  openDrawer('新增職務', '先取名字，項目開完再慢慢填', `
+    <div class="pform">
+      ${d.branches.length > 1 ? `<div class="field"><label>分校</label>
+        <select class="std" data-t="branch">${d.branches.map(b => `<option>${esc(b)}</option>`).join('')}</select></div>` : ''}
+      <div class="field"><label>職務名稱</label>
+        <input class="std" data-t="name" placeholder="例：自然總導師">
+        <div class="meta">顯示為「${esc(d.branches[0] || '')}｜你填的名字」。這只決定檢核項目；獎金基數看的是夥伴的職稱。</div></div>
+      <div class="field"><label>項目怎麼來</label>
+        <select class="std" data-t="copyFrom">
+          <option value="">空白起步（先放一個待填項目）</option>
+          ${d.copyFrom.map(t => `<option value="${t.templateId}">複製 ${esc(t.name)}</option>`).join('')}
+        </select>
+        <div class="meta">複製來的項目可以直接改，不會動到原本那份。</div></div>
+      <div class="notice warn" data-terr hidden></div>
+    </div>`,
+    `<button class="btn" id="btnSaveTemplate">新增</button>
+     <button class="btn ghost" id="btnCancelTemplate">取消</button>`);
+
+  $('#btnSaveTemplate').onclick = submitTemplate;
+  $('#btnCancelTemplate').onclick = closeDrawer;
+
+  const branchSel = $('#drawerBody [data-t="branch"]');
+  if (branchSel) branchSel.onchange = () => {
+    // 複製來源只能是同一間分校的職務
+    $('#drawerBody [data-t="copyFrom"]').innerHTML =
+      '<option value="">空白起步（先放一個待填項目）</option>' +
+      d.copyFrom.filter(t => t.branch === branchSel.value)
+        .map(t => `<option value="${t.templateId}">複製 ${esc(t.name)}</option>`).join('');
+  };
+  if (branchSel) branchSel.onchange();
+}
+
+function submitTemplate() {
+  const get = f => $(`#drawerBody [data-t="${f}"]`)?.value || '';
+  const d = API.getTemplateOptions();
+  const res = API.createTemplate({
+    branch: get('branch') || d.branches[0],
+    name: get('name'),
+    copyFrom: get('copyFrom'),
+  });
+  if (res.error) {
+    const box = $('#drawerBody [data-terr]');
+    box.hidden = false; box.className = 'notice warn';
+    box.textContent = TEMPLATE_ERR[res.error] || res.error;
+    return;
+  }
+  closeDrawer();
+  renderItems();
+  $('#itemsMsg').textContent = '已新增職務，往下捲到最後一份開始填項目。';
 }
 
 const SCORE_TYPES = { light: '三燈', score: '0–100 分', number: '量化數值' };
