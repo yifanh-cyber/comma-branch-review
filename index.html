@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>分校夥伴檢核系統｜逗點教室</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+<header class="topbar">
+  <div class="brand"><span class="dot"></span>分校夥伴檢核系統 <small>COMMA</small></div>
+  <span class="demo-badge">示範假資料</span>
+  <div class="spacer"></div>
+  <div class="whoami">
+    <span>目前身分</span>
+    <select id="identity"></select>
+    <span class="role-chip" id="roleChip">—</span>
+  </div>
+</header>
+
+<nav class="nav" id="nav"></nav>
+
+<main>
+
+  <!-- ============ 儀表板 ============ -->
+  <section class="view" id="view-dashboard">
+    <h2>檢核儀表板</h2>
+    <p class="sub" id="dashSub"></p>
+
+    <div class="kpis" id="dashKpis"></div>
+
+    <div class="toolbar">
+      <div class="seg" id="periodSeg">
+        <button data-period="weekly" class="on">週檢核</button>
+        <button data-period="monthly">月檢核</button>
+      </div>
+      <label class="check"><input type="checkbox" id="onlyAlert"> 只看警示與漏填</label>
+      <div class="legend">
+        <span><i class="swatch lt-green"></i>綠 ≥85</span>
+        <span><i class="swatch lt-yellow"></i>黃 70–84</span>
+        <span><i class="swatch lt-red"></i>紅 &lt;70</span>
+        <span><i class="swatch lt-gray"></i>未填</span>
+        <span><i class="swatch lt-current"></i>進行中</span>
+      </div>
+    </div>
+
+    <div class="matrix-wrap" id="matrixWrap"></div>
+    <p class="sub" style="margin-top:10px">點燈號看該期明細，點姓名看個人歷程。橫向可捲動至年底。</p>
+  </section>
+
+  <!-- ============ 填寫 ============ -->
+  <section class="view" id="view-fill">
+    <h2>填寫檢核</h2>
+    <p class="sub">選擇夥伴與期間後填寫。權重總和必須為 100 才能送出；本期不適用的項目可標記 N/A，權重會自動重新分攤。</p>
+    <div class="toolbar">
+      <select class="std" id="fillPartner" style="max-width:220px"></select>
+      <div class="seg" id="fillPeriodSeg">
+        <button data-period="weekly" class="on">週檢核</button>
+        <button data-period="monthly">月檢核</button>
+      </div>
+      <select class="std" id="fillPeriodKey" style="max-width:300px"></select>
+      <button class="btn" id="fillOpen">開始填寫</button>
+    </div>
+    <div class="card">
+      <h3>待填清單</h3>
+      <div id="todoList"></div>
+    </div>
+    <div class="card">
+      <h3>最近操作軌跡</h3>
+      <div id="auditList" class="muted">尚無操作。</div>
+    </div>
+  </section>
+
+  <!-- ============ 校準（總部） ============ -->
+  <section class="view" id="view-calibration">
+    <h2>寬鬆度校準</h2>
+    <p class="sub">各分校自訂項目，尺度要一致才能拿來發獎金。這頁看的是「某校是不是給分特別鬆」，不是比誰強。</p>
+    <div class="toolbar">
+      <div class="seg" id="calSeg">
+        <button data-period="weekly" class="on">週檢核</button>
+        <button data-period="monthly">月檢核</button>
+      </div>
+    </div>
+    <div class="card"><div id="calTable"></div></div>
+  </section>
+
+  <!-- ============ 結算（總部） ============ -->
+  <section class="view" id="view-settlement">
+    <h2>月結算與獎金</h2>
+    <p class="sub">月績效 ＝ 當月各週平均 × 週權重 ＋ 月檢核 × 月權重（權重由各校模板決定）。缺期不以 0 分計。</p>
+    <div class="toolbar">
+      <select class="std" id="settleMonth" style="max-width:160px"></select>
+      <button class="btn ghost" id="exportCsv">匯出 CSV</button>
+      <span class="muted" id="settleTotal"></span>
+    </div>
+    <div class="card"><div id="settleTable"></div></div>
+  </section>
+
+  <!-- ============ 檢核項目 ============ -->
+  <section class="view" id="view-items">
+    <h2>老師的職責與檢核項目</h2>
+    <p class="sub" id="itemsSub"></p>
+    <div id="itemsList"></div>
+  </section>
+
+  <!-- ============ 人員 ============ -->
+  <section class="view" id="view-people">
+    <h2>夥伴名單</h2>
+    <p class="sub" id="peopleSub"></p>
+    <div class="toolbar">
+      <button class="btn" id="btnAddPartner">＋ 新增夥伴</button>
+      <label class="check"><input type="checkbox" id="showLeft"> 顯示離職</label>
+      <span class="muted" id="peopleMsg"></span>
+    </div>
+    <div class="card"><div id="peopleTable"></div></div>
+  </section>
+
+  <!-- ============ 夥伴自己的檢核 ============ -->
+  <section class="view" id="view-mine">
+    <h2>我的檢核紀錄</h2>
+    <p class="sub">你看到的是主任已發布的紀錄：本期燈號、分數與給你的回饋。逐項分數與對內備註不會顯示。</p>
+    <div id="mineBody"></div>
+  </section>
+
+</main>
+
+<div class="scrim" id="scrim"></div>
+<aside class="drawer" id="drawer">
+  <header>
+    <div>
+      <h3 id="drawerTitle">—</h3>
+      <div class="muted" id="drawerSub"></div>
+    </div>
+    <button class="x" id="drawerClose">&times;</button>
+  </header>
+  <div class="body" id="drawerBody"></div>
+  <div class="foot" id="drawerFoot"></div>
+</aside>
+
+<script src="fixtures.js"></script>
+<script src="api.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
